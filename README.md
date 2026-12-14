@@ -1,120 +1,99 @@
 # Holder Rewards
 
-Verteilt SOL anteilig an die Holder eines Solana-Tokens und zeigt alles auf einer Webseite.
+Pays SOL to the holders of a Solana token, in proportion to their balance, and shows every payout on a public website.
 
-- **Bot**: macht pro Runde mehrere zufällige Snapshots aller Holder, berechnet die Anteile und schickt SOL in Sammel-Transaktionen.
-- **Webseite**: Kennzahlen, Countdown, Wallet-Abfrage, Verlauf mit Explorer-Links, Liste der ausgeschlossenen Adressen. Deutsch und Englisch. Nur lesend: Niemand muss seine Wallet verbinden.
+- **Bot:** takes several random snapshots of all holders per round, calculates each share and sends SOL in batched transactions. Every payout transaction carries an on-chain memo (`Holder Rewards R12 …`).
+- **Website:** key figures, round countdown, wallet lookup, payout history with explorer links, list of excluded addresses. Read-only: nobody has to connect a wallet.
 
-## Schnellstart
+## Quick start
 
-**→ Schritt für Schritt: [START-HIER.md](START-HIER.md)**. Kurz: Doppelklick auf `START.bat`, dann Menü 1 (Einrichtung). Der Assistent fragt alles ab, prüft es live und schreibt die `.env`.
-
-Voraussetzung: [Node.js](https://nodejs.org) ab Version 22.9 (aktuelle LTS).
+Requires [Node.js](https://nodejs.org) 22.9 or newer (current LTS).
 
 ```
 npm install
-npm run menu      # Startmenü (das Gleiche wie START.bat)
-npm run setup     # Einrichtungs-Assistent
-npm run check     # alles prüfen, sendet nichts
-npm test          # 20 Tests, ohne Netz
-npm run demo      # Webseite mit simulierten Daten: http://localhost:3000
+npm run setup     # setup wizard: asks everything, checks it live, writes .env
+npm run check     # checks connection, token, balance and mode; sends nothing
+npm test          # 20 tests, no network needed
+npm run demo      # website with simulated data: http://localhost:3000
+npm start         # bot + website
 ```
 
-Weitere Befehle: `npm run live` / `npm run testmode` (umschalten), `npm run withdraw` (SOL abziehen), `npm run wallet:export` (Schlüssel anzeigen), `npm run cloud:env` (Variablen für Cloud-Hosting).
+On Windows, double-click `START.bat` for a menu with all of these.
 
-### Test auf dem Devnet (Spielgeld)
+More commands: `npm run live` / `npm run testmode` (switch payouts on/off), `npm run withdraw` (move SOL out of the reward wallet), `npm run wallet:export` (show the key for a backup), `npm run cloud:env` (variables for cloud hosting), `npm run snapshot -- <TOKEN_MINT>` (list the holders of any token, read-only).
 
-1. `npm run devnet:setup` legt eine Auszahl-Wallet an. Beim ersten Mal sagt es dir, welche Adresse Devnet-SOL braucht.
-2. Hol dir für diese Adresse mindestens 0.1 Devnet-SOL. Der alte Weg (`solana airdrop`) ist seit 2026 geschlossen. Möglichkeiten:
-   - **https://0tx.io/drip**: 0.1 SOL pro Tag ohne Anmeldung, per HTTP-Aufruf:
-     ```powershell
-     Invoke-RestMethod -Method Post -Uri https://0tx.io/drip/v1/sol -ContentType 'application/json' -Body '{"devnet_address":"DEINE_ADRESSE"}'
-     ```
-   - https://www.devnetfaucet.org (20 SOL, GitHub-Anmeldung)
-   - https://faucet.solana.com (teils GitHub-Konto mit Aktivität nötig)
-3. `npm run devnet:setup` noch einmal: erstellt Test-Token, 7 Holder, einen „Pool“ (PDA) und schreibt die `.env`.
-4. `npm run round:dry` zeigt, wer wie viel bekäme. Es wird nichts gesendet.
-5. `npm run devnet:e2e` ist der echte Test. Ablauf: Snapshot, dann verkauft `holder-2` 80 % an eine neue Wallet, dann zweiter Snapshot, dann Auszahlung. Danach prüft das Skript on-chain, ob jede Wallet genau den gebuchten Betrag bekommen hat.
-6. `npm start` lässt Bot und Webseite dauerhaft laufen (Runden à 3 Minuten).
+## Pre-launch mode
 
-Die Testumgebung prüft absichtlich alle Sonderfälle: Pool und Dev-Wallet sind ausgeschlossen, `holder-6` liegt unter dem Mindestbestand, und `holder-5` bekommt so wenig, dass sein Betrag angespart wird (Solana-Regel für leere Wallets).
+Without `TOKEN_MINT` the app starts in pre-launch mode: only the website runs, showing the rules that will apply from launch. No key and no token are needed. As soon as `TOKEN_MINT` and the reward wallet are set, the bot starts with the next restart.
 
-### Holder eines beliebigen Tokens ansehen (nur lesen)
+## Where the money comes from
 
-```
-npm run snapshot -- <TOKEN_MINT>
-```
+The bot distributes what sits in the **reward wallet**, minus `RESERVE_SOL` and minus amounts already allocated but not yet paid. How SOL gets there is up to the project, for example:
 
-## Woher kommt das Geld?
+- claiming creator fees (e.g. on pump.fun) and sending them to the reward wallet
+- revenue from a product
+- manual deposits
 
-Der Bot verteilt, was in der **Auszahl-Wallet** liegt, abzüglich `RESERVE_SOL` und bereits zugeteilter, noch nicht gezahlter Beträge. Wie die SOL dorthin kommen, ist dir überlassen, zum Beispiel:
+Claiming creator fees automatically is deliberately **not** built in: the server would need the creator wallet's key, which is an unnecessary risk.
 
-- Creator-Gebühren von pump.fun abholen und an die Auszahl-Wallet schicken
-- Einnahmen aus einem Produkt
-- manuell einzahlen
+## How shares are calculated
 
-Das automatische Abholen der pump.fun-Gebühren ist **nicht** eingebaut. Dafür bräuchte der Server den Schlüssel deiner Creator-Wallet, und das ist ein unnötiges Risiko.
+1. A round lasts `ROUND_MINUTES`. During it, `SNAPSHOTS_PER_ROUND` snapshots are taken at **random, secret** moments.
+2. Weight per wallet with `WEIGHT_MODE=min`: the **lowest** balance across all snapshots. Buying right before a snapshot and selling afterwards earns almost nothing.
+3. Pot = (wallet balance − reserve − already allocated) × `DISTRIBUTE_PERCENT` %.
+4. Share = pot × own weight ÷ sum of all weights.
+5. Amounts below `MIN_PAYOUT_SOL` are saved up. Wallets holding 0 SOL need a minimum amount (a Solana rule; the bot reads it live from the network), otherwise their share is saved up too.
+6. Payouts go out in transactions with up to 18 recipients (`TRANSFERS_PER_TX`, at most 19 because of the memo).
 
-## Wie gerechnet wird
+Excluded automatically: the reward wallet, burn addresses, all **program accounts** (bonding curve, liquidity pools) and everything in `EXCLUDE_WALLETS`.
 
-1. Eine Runde dauert `ROUND_MINUTES`. In dieser Zeit gibt es `SNAPSHOTS_PER_ROUND` Snapshots zu **zufälligen, geheimen** Zeitpunkten.
-2. Gewicht je Wallet bei `WEIGHT_MODE=min`: der **niedrigste** Bestand über alle Snapshots. Wer kurz vor einem Snapshot kauft und danach verkauft, bekommt fast nichts.
-3. Topf = (Wallet-Stand − Reserve − schon Zugeteiltes) × `DISTRIBUTE_PERCENT` %.
-4. Anteil = Topf × eigenes Gewicht ÷ Summe aller Gewichte.
-5. Beträge unter `MIN_PAYOUT_SOL` werden angespart. Wallets mit 0 SOL brauchen einen Mindestbetrag (Solana-Regel, Dez. 2026: 0,00033 SOL; der Bot fragt ihn live ab), sonst wird ebenfalls angespart.
-6. Ausgezahlt wird in Transaktionen mit bis zu 20 Empfängern.
+## Safety
 
-Automatisch ausgeschlossen sind: die Auszahl-Wallet, Burn-Adressen, alle **Programmkonten** (Bonding Curve, Liquiditätspools) und alles in `EXCLUDE_WALLETS`.
+- Use a **dedicated wallet** for rewards, never a main or creator wallet. Keep only as much SOL in it as should be distributed.
+- The keypair file and `.env` are secret; `.gitignore` keeps them out of Git.
+- **Mainnet lock:** the bot asks the RPC which network it really is (genesis hash). Mainnet only runs with `ALLOW_MAINNET=true`.
+- **No double payouts:** every transaction is stored before it is sent. After a crash the bot checks whether it landed and records or discards it. A lock file stops two bots from running at once.
+- **Restarts on hosts without a disk:** when the state is empty, the bot rebuilds rounds, totals and per-wallet history from its own memo transactions on-chain.
+- `DRY_RUN=true` calculates everything but sends and stores nothing. The setup wizard starts mainnet in this mode on purpose.
 
-## Sicherheit
+## Going live on mainnet
 
-- **Eigene Wallet** nur für Belohnungen nehmen, nie deine Haupt- oder Creator-Wallet. Lass nur so viel SOL darin, wie verteilt werden soll.
-- Die Keypair-Datei und `.env` sind geheim (`.gitignore` schützt sie vor Git).
-- **Mainnet-Sperre**: Der Bot fragt beim Netz nach, welches es wirklich ist (Genesis-Hash). Mainnet läuft nur mit `ALLOW_MAINNET=true`.
-- **Keine Doppelzahlungen**: Jede Transaktion wird gespeichert, bevor sie gesendet wird. Nach einem Absturz prüft der Bot, ob sie angekommen ist, und trägt sie nach oder verwirft sie. Eine Sperrdatei verhindert, dass zwei Bots gleichzeitig laufen.
-- `DRY_RUN=true` rechnet alles durch, sendet aber nichts und speichert nichts.
+1. Get your own RPC endpoint (e.g. Helius, free tier). The public mainnet RPC is too limited for continuous use.
+2. `npm run setup`: choose mainnet, enter the token address. The wizard creates a new reward wallet in `wallet/` and starts in test mode (`DRY_RUN=true`).
+3. Back up the wallet file, send some SOL to the reward wallet.
+4. `npm run check`, then `npm run round:dry` to see who would get how much.
+5. `npm run live`, then `npm start`. Watch one round with a small amount first.
 
-## Auf Mainnet gehen (Checkliste)
+## Hosting
 
-1. Optional: alles auf dem Devnet ausprobieren (siehe oben).
-2. Eigenen RPC-Zugang besorgen (z. B. Helius, kostenlos). Der öffentliche Mainnet-RPC ist für den Dauerbetrieb zu stark begrenzt.
-3. `START.bat` → 1: Mainnet wählen. Der Assistent erstellt eine neue Auszahl-Wallet in `wallet/` und startet absichtlich im **Testmodus** (`DRY_RUN=true`).
-4. Wallet-Datei sichern, etwas SOL an die Auszahl-Wallet schicken.
-5. Menü 2 (prüfen) und 3 (Testlauf) ansehen.
-6. Menü 5: LIVE schalten, dann Menü 4. Erst mit kleinem Betrag eine Runde beobachten.
+The bot has to run around the clock. Guides for Render (free), Railway, your own server (script with systemd and Caddy/HTTPS) and your own PC: **[deploy/HOSTING.md](deploy/HOSTING.md)** (German).
 
-## Betrieb
+- The token logo is downloaded once (with IPFS fallback gateways) and served by the website itself.
+- Website and bot can run separately: `npm run server` with `REWARD_WALLET_ADDRESS` and **no** key reads `state.json` from the same `DATA_DIR`.
+- JSON storage is fine for a few thousand holders. For many more, a database would make sense.
 
-- Der Bot muss dauerhaft laufen. Anleitungen für Railway, eigenen Server (Skript mit systemd + Caddy/HTTPS) und eigenen PC: **[deploy/HOSTING.md](deploy/HOSTING.md)**. Neustarts sind ungefährlich, der Zustand liegt in `DATA_DIR/state.json`.
-- Das Token-Logo wird einmal geladen (mit Ausweich-Gateways für IPFS) und von der Webseite selbst ausgeliefert.
-- Webseite und Bot trennen (empfohlen): Auf dem Webserver läuft `npm run server` mit `REWARD_WALLET_ADDRESS` und **ohne** Schlüssel. Er liest `state.json` aus demselben `DATA_DIR`.
-- Die JSON-Speicherung reicht für einige tausend Holder. Für deutlich mehr wäre eine Datenbank sinnvoll.
+## Testing on devnet
 
-## Rechtliches
+`npm run devnet:setup` creates a reward wallet, a test token, seven holders and a "pool" (PDA), and writes `.env`. The reward wallet needs about 0.1 devnet SOL first, e.g. from https://0tx.io/drip or https://faucet.solana.com. `npm run devnet:e2e` then runs a full round with a sale between two snapshots and verifies on-chain that every wallet received exactly the booked amount.
 
-Wenn Holdern ein Anteil an Einnahmen versprochen wird, kann der Token in der EU als Wertpapier bzw. Krypto-Asset unter MiCA gelten (Whitepaper-/Prospektpflichten, BaFin). Dazu kommen Steuern für dich und die Holder. Lass das vor dem Start auf Mainnet von einer Fachperson prüfen. Die Webseite formuliert bewusst ohne Renditeversprechen.
+## Legal
 
-## Dateien
+If holders are promised a share of revenue, the token may count as a security or a crypto-asset under MiCA in the EU, with prospectus or white-paper duties, plus taxes for the project and the holders. Have this checked before launching on mainnet. The website deliberately makes no promise of returns.
 
-| Datei | Zweck |
+## Files
+
+| File | Purpose |
 |---|---|
-| `START.bat` | Doppelklick-Start unter Windows (installiert beim ersten Mal, öffnet das Menü) |
-| `START-HIER.md` | Anleitung: was du eingeben musst |
-| `scripts/menu.js` | Startmenü |
-| `scripts/setup.js` | Einrichtungs-Assistent (schreibt `.env`, erstellt die Auszahl-Wallet) |
-| `scripts/check.js` | Prüft Verbindung, Token, Guthaben, Modus |
-| `scripts/set-mode.js` | LIVE ↔ Testmodus |
-| `scripts/withdraw.js` | SOL aus der Auszahl-Wallet abziehen |
-| `scripts/wallet-export.js`, `scripts/cloud-env.js` | Schlüssel für Phantom bzw. Variablen für Cloud-Hosting |
-| `deploy/` | Hosting: Anleitung, Ubuntu-Installationsskript, systemd-Dienst, Windows-Autostart |
-| `src/index.js` | Startet Bot + Webseite (`npm start`) |
-| `src/metadata.js` | Liest Name, Symbol und Logo des Tokens aus der Blockchain |
-| `src/engine.js` | Runden, Snapshots, Zuteilung, Auszahlung, Absturzsicherheit |
-| `src/rewards.js` | Reine Rechenlogik (Gewichte, Anteile, Auswahl) |
-| `src/snapshot.js` | Liest alle Holder aus der Blockchain (SPL Token und Token-2022) |
-| `src/server.js` | Webserver + API (`/api/stats`, `/api/wallet/<adresse>`) |
-| `src/config.js` | Einstellungen und Netz-Prüfung |
-| `src/store.js` | Speichern/Laden des Zustands, Sperrdatei |
-| `public/` | Webseite (HTML, CSS, JS) |
-| `scripts/` (Rest) | Devnet-Setup, Sofort-Runde, Snapshot-Anzeige, Demo |
-| `test/` | Tests mit nachgebautem Solana-Netz |
+| `src/index.js` | Starts bot and website (`npm start`), or only the website in pre-launch mode |
+| `src/engine.js` | Rounds, snapshots, allocation, payouts, crash safety |
+| `src/rewards.js` | Pure calculation logic (weights, shares, selection) |
+| `src/history.js` | Payout memo and rebuilding the history from the chain |
+| `src/snapshot.js` | Reads all holders from the chain (SPL Token and Token-2022) |
+| `src/metadata.js` | Reads token name, symbol and logo |
+| `src/server.js` | Web server and API (`/api/stats`, `/api/wallet/<address>`, `/api/health`) |
+| `src/config.js` | Settings and network check |
+| `src/store.js` | Saving/loading state, lock file |
+| `public/` | Website (HTML, CSS, JS, self-hosted Hanken Grotesk font, OFL licence) |
+| `scripts/` | Setup wizard, menu, checks, mode switch, withdraw, devnet tools, demo |
+| `deploy/` | Hosting guide, Ubuntu install script, systemd service, Windows autostart |
+| `test/` | Tests against a simulated Solana network |

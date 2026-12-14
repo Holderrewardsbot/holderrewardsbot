@@ -50,8 +50,16 @@ Beim ersten Start fragt Windows evtl. nach der Firewall: „Private Netzwerke“
 
 ## 5. Online stellen
 
-Damit der Bot rund um die Uhr läuft und alle die Webseite sehen: **[deploy/HOSTING.md](deploy/HOSTING.md)**
-(Railway ca. 5 $/Monat, eigener Server oder dein eigener PC)
+Deine Webseite läuft schon: **https://holderrewardsbot.onrender.com**, im **Vorstart-Modus** (ohne Token zeigt sie die Regeln und „Launch in preparation“, der Bot wartet).
+
+Nach dem Token-Launch, damit sie live geht:
+
+1. Schritte 2 bis 4 oben (Menü 1, Wallet sichern, SOL einzahlen, Menü 2 + 3, Menü 5 LIVE).
+2. Menü **H** → `ZEIGEN` → alles kopieren.
+3. render.com → Dienst *holderrewardsbot* → **Environment** → **Edit** → alle alten Zeilen löschen → **Add from .env** → einfügen → **Save, rebuild and deploy**.
+4. Nach 2–3 Minuten zeigt die Seite deinen Token, die Runden-Uhr läuft. Den Bot auf dem PC dann **nicht** zusätzlich live laufen lassen.
+
+Andere Wege (Railway, eigener Server, eigener PC): **[deploy/HOSTING.md](deploy/HOSTING.md)**
 
 ---
 
@@ -76,7 +84,8 @@ Damit der Bot rund um die Uhr läuft und alle die Webseite sehen: **[deploy/HOST
 | „Node.js ist nicht installiert“ | Node.js installieren, dann `START.bat` neu öffnen |
 | „Keine Verbindung“ beim RPC | helius.dev → Dashboard prüfen (Key aktiv, Limit nicht erreicht). Neuen Key: komplette URL mit `api-key=` einfügen |
 | „Der Bot läuft gerade“ (Menü 7) | Zuerst das Bot-Fenster schließen |
-| Webseite: „Nächste Auszahlung –“ | Der Bot läuft nicht, nur die Webseite (Menü 4 statt 6) |
+| Webseite: „Next payout –“ | Der Bot läuft nicht, nur die Webseite (Menü 4 statt 6) |
+| Webseite: „Launch in preparation“ | Vorstart-Modus: `TOKEN_MINT` ist leer. Menü 1 ausführen (bei Render: Variablen neu einfügen) |
 | „reicht nur für Reserve“ | Mehr SOL in die Auszahl-Wallet legen |
 
 ## Wichtig
