@@ -31,6 +31,7 @@ function status() {
   if (!fs.existsSync(ENV_FILE)) return c.yellow('Noch nicht eingerichtet → Punkt 1');
   const e = readEnv();
   const net = e.SOLANA_CLUSTER === 'mainnet-beta' ? c.yellow('MAINNET') : e.SOLANA_CLUSTER || '?';
+  if (!e.TOKEN_MINT) return `${net} · ${c.yellow('Vorstart: noch kein Token → nach dem Erstellen Punkt 1')}`;
   const mode = e.DRY_RUN === 'false' ? c.green('LIVE') : c.yellow('TESTMODUS');
   return `${net} · $${e.TOKEN_SYMBOL || '?'} · ${mode}`;
 }
