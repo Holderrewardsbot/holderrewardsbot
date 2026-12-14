@@ -22,14 +22,16 @@ Gratis-Adresse `<name>.onrender.com`, keine Kreditkarte. Zwei Einschränkungen d
 
 Schritte:
 
-1. Code in ein **privates** GitHub-Repository hochladen (ohne `.env`, `wallet/`, `devnet/`, `data*/`, `node_modules/`).
-2. **render.com** → *Sign in with GitHub* → *New* → *Web Service* → das Repository wählen.
-3. Einstellungen: Name = gewünschte Adresse · Region *Frankfurt* · Build Command `npm ci --omit=dev` · Start Command `npm start` · Instance Type **Free**.
+1. Code in ein GitHub-Repository hochladen (ohne `.env`, `wallet/`, `devnet/`, `data*/`, `node_modules/`). Öffentlich geht auch: Der Code enthält keine Geheimnisse.
+2. **render.com** → *New* → *Web Service* → *Public Git Repository* → Adresse des Repositorys.
+3. Einstellungen: Name = gewünschte Adresse · Region *Frankfurt* · Build Command `npm ci --omit=dev` · Start Command `npm start` · Instance Type **Free** (Render wählt sonst 7 $/Monat vor) · *Advanced → Health Check Path* `/api/health`.
 4. **Environment Variables → Add from .env:** Auf deinem PC START.bat → **H** → `ZEIGEN`. Alles kopieren und einfügen. Enthält Schlüssel und RPC-Key: nur dort einfügen.
+   Noch kein Token? Dann reicht `SOLANA_CLUSTER=mainnet-beta`: Die Seite läuft im **Vorstart-Modus** (nur Webseite, kein Schlüssel nötig).
 5. *Deploy Web Service*. Nach 2–3 Minuten ist die Seite unter `https://<name>.onrender.com` erreichbar. Unter *Logs* siehst du den Bot.
-6. Optional unter *Settings → Health Check Path*: `/api/health`.
 
-Einstellungen ändern (z. B. Wechsel von Devnet auf deinen Token): auf dem PC START.bat → 1, dann → H, und bei Render unter *Environment* die Werte ersetzen. Render startet danach automatisch neu. Lass nur so viel SOL in der Auszahl-Wallet, wie verteilt werden soll: Der Schlüssel liegt bei einem fremden Anbieter.
+Einstellungen ändern (z. B. vom Vorstart auf deinen Token): auf dem PC START.bat → 1, dann → H, und bei Render unter *Environment* → *Edit* die alten Zeilen löschen und die neuen per *Add from .env* einfügen. Render startet danach automatisch neu.
+Code-Änderungen auf GitHub holt Render bei einem öffentlichen Repository nicht von selbst: *Manual Deploy → Deploy latest commit*.
+Lass nur so viel SOL in der Auszahl-Wallet, wie verteilt werden soll: Der Schlüssel liegt bei einem fremden Anbieter.
 
 ---
 
