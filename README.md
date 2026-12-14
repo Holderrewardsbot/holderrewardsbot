@@ -16,7 +16,7 @@ npm install
 npm run menu      # Startmenü (das Gleiche wie START.bat)
 npm run setup     # Einrichtungs-Assistent
 npm run check     # alles prüfen, sendet nichts
-npm test          # 16 Tests, ohne Netz
+npm test          # 20 Tests, ohne Netz
 npm run demo      # Webseite mit simulierten Daten: http://localhost:3000
 ```
 
