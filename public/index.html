@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Holder Rewards</title>
+  <meta name="description" content="Holder rewards in SOL: every payout on-chain and verifiable.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" id="brand-mark">T</span>
+        <span class="brand-name" id="brand-name">Token</span>
+        <span class="brand-symbol" id="brand-symbol"></span>
+      </div>
+      <div class="topbar-right">
+        <span class="badge badge-net" id="net-badge" hidden></span>
+        <div class="lang" role="group" aria-label="Language">
+          <button type="button" data-lang="de">DE</button>
+          <button type="button" data-lang="en">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <p class="eyebrow" data-i18n="eyebrow">Holder rewards</p>
+      <h1 id="headline">Hold. Earn SOL.</h1>
+      <p class="lead" id="lead"></p>
+      <div class="hero-links" id="hero-links" hidden></div>
+    </section>
+
+    <section class="wrap stats" aria-label="Stats">
+      <div class="stat">
+        <span class="stat-label" data-i18n="statDistributed">Distributed so far</span>
+        <span class="stat-value" id="stat-distributed">–</span>
+        <span class="stat-sub" id="stat-distributed-sub"></span>
+      </div>
+      <div class="stat">
+        <span class="stat-label" data-i18n="statPot">Reward pot now</span>
+        <span class="stat-value" id="stat-pot">–</span>
+        <span class="stat-sub" id="stat-pot-sub"></span>
+      </div>
+      <div class="stat">
+        <span class="stat-label" data-i18n="statHolders">Holders</span>
+        <span class="stat-value" id="stat-holders">–</span>
+        <span class="stat-sub" id="stat-holders-sub"></span>
+      </div>
+      <div class="stat stat-accent">
+        <span class="stat-label" data-i18n="statNext">Next payout in</span>
+        <span class="stat-value mono" id="stat-next">–</span>
+        <span class="stat-sub" id="stat-next-sub"></span>
+      </div>
+    </section>
+
+    <section class="wrap card checker" aria-labelledby="checker-title">
+      <h2 id="checker-title" data-i18n="checkerTitle">Check your wallet</h2>
+      <p class="muted" data-i18n="checkerHint">Paste your wallet address. No connecting, no signing: this page only reads.</p>
+      <form id="checker-form" class="checker-form" autocomplete="off">
+        <input id="checker-input" type="text" spellcheck="false" inputmode="text"
+               data-i18n-placeholder="checkerPlaceholder" placeholder="Wallet address" aria-label="Wallet address">
+        <button type="submit" class="btn" data-i18n="checkerButton">Check</button>
+      </form>
+      <p class="error" id="checker-error" hidden></p>
+      <div id="checker-result" class="checker-result" hidden>
+        <div class="kv-grid">
+          <div class="kv"><span data-i18n="wCounted">Counted balance</span><strong id="w-counted">–</strong></div>
+          <div class="kv"><span data-i18n="wShare">Share</span><strong id="w-share">–</strong></div>
+          <div class="kv"><span data-i18n="wNext">Next payout (estimate)</span><strong id="w-next">–</strong></div>
+          <div class="kv"><span data-i18n="wPaid">Received in total</span><strong id="w-paid">–</strong></div>
+          <div class="kv"><span data-i18n="wOwed">Saved up, not paid yet</span><strong id="w-owed">–</strong></div>
+        </div>
+        <p class="note" id="w-note" hidden></p>
+        <h3 data-i18n="wPayouts">Your latest payouts</h3>
+        <ul class="list" id="w-payouts"></ul>
+      </div>
+    </section>
+
+    <section class="wrap how" aria-labelledby="how-title">
+      <h2 id="how-title" data-i18n="howTitle">How it works</h2>
+      <ol class="steps">
+        <li class="card step">
+          <span class="step-num">1</span>
+          <h3 data-i18n="step1Title">Fees fill the pot</h3>
+          <p data-i18n="step1Text">Trading fees are collected in a public reward wallet. Anyone can watch it on the explorer.</p>
+        </li>
+        <li class="card step">
+          <span class="step-num">2</span>
+          <h3 data-i18n="step2Title">Random snapshots</h3>
+          <p id="step2-text"></p>
+        </li>
+        <li class="card step">
+          <span class="step-num">3</span>
+          <h3 data-i18n="step3Title">SOL to your wallet</h3>
+          <p id="step3-text"></p>
+        </li>
+      </ol>
+      <ul class="rules" id="rules"></ul>
+    </section>
+
+    <section class="wrap card" aria-labelledby="history-title">
+      <h2 id="history-title" data-i18n="historyTitle">Latest payouts</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th data-i18n="thRound">Round</th>
+              <th data-i18n="thTime">Time</th>
+              <th class="num" data-i18n="thPot">Distributed</th>
+              <th class="num" data-i18n="thWallets">Wallets</th>
+              <th data-i18n="thTx">Transactions</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+      <p class="muted empty" id="history-empty" data-i18n="historyEmpty" hidden>No payouts yet. The first round is running.</p>
+    </section>
+
+    <section class="wrap card transparency" aria-labelledby="tr-title">
+      <h2 id="tr-title" data-i18n="trTitle">Transparency</h2>
+      <div class="addr-row">
+        <span class="addr-label" data-i18n="trRewardWallet">Reward wallet</span>
+        <code id="tr-reward" class="addr">–</code>
+        <button type="button" class="btn-ghost" data-copy="tr-reward" data-i18n="copy">Copy</button>
+        <a id="tr-reward-link" class="link" target="_blank" rel="noopener noreferrer" data-i18n="explorer">Explorer</a>
+      </div>
+      <div class="addr-row">
+        <span class="addr-label" data-i18n="trMint">Token address</span>
+        <code id="tr-mint" class="addr">–</code>
+        <button type="button" class="btn-ghost" data-copy="tr-mint" data-i18n="copy">Copy</button>
+        <a id="tr-mint-link" class="link" target="_blank" rel="noopener noreferrer" data-i18n="explorer">Explorer</a>
+      </div>
+      <h3 data-i18n="trExcluded">Excluded from rewards</h3>
+      <p class="muted" data-i18n="trExcludedHint">Pools, the bonding curve and project wallets are not people, so they receive nothing.</p>
+      <ul class="list" id="tr-excluded"></ul>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    <p data-i18n="disclaimer">Rewards come only from fees that arrive in the reward wallet. Amounts are not guaranteed and can be zero. This is not financial advice and not a promise of returns.</p>
+    <p class="muted small" id="updated"></p>
+  </footer>
+</body>
+</html>
