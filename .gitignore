@@ -1,0 +1,12 @@
+node_modules/
+# Geheim: private Schlüssel und Einstellungen niemals hochladen
+.env
+.env.*
+!.env.example
+devnet/
+wallet/
+*.keypair.json
+reward-wallet.json
+# Laufzeitdaten des Bots
+data/
+data-*/

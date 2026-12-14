@@ -1,0 +1,34 @@
+{
+  "name": "holder-rewards",
+  "version": "1.0.0",
+  "description": "Verteilt SOL anteilig an die Holder eines Solana-Tokens und zeigt alles auf einer Webseite.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "menu": "node scripts/menu.js",
+    "setup": "node scripts/setup.js",
+    "check": "node --env-file=.env scripts/check.js",
+    "live": "node scripts/set-mode.js live",
+    "testmode": "node scripts/set-mode.js test",
+    "withdraw": "node --env-file=.env scripts/withdraw.js",
+    "wallet:export": "node --env-file=.env scripts/wallet-export.js",
+    "cloud:env": "node --env-file=.env scripts/cloud-env.js",
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "round": "node --env-file=.env scripts/run-round.js",
+    "round:dry": "node --env-file=.env scripts/run-round.js --dry-run",
+    "server": "node --env-file-if-exists=.env src/server.js",
+    "demo": "node scripts/demo.js",
+    "snapshot": "node scripts/snapshot.js",
+    "devnet:setup": "node scripts/devnet-setup.js",
+    "devnet:fund": "node --env-file=.env scripts/devnet-fund.js",
+    "devnet:e2e": "node --env-file=.env scripts/devnet-e2e.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@solana/spl-token": "^0.4.13",
+    "@solana/web3.js": "^1.98.4"
+  }
+}
