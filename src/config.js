@@ -76,16 +76,21 @@ function httpsUrl(name) {
 }
 
 /**
- * @param {{ needKeypair?: boolean }} opts  needKeypair=false für den reinen Webserver.
+ * @param {{ needKeypair?: boolean, allowPrelaunch?: boolean }} opts
+ *   needKeypair=false für den reinen Webserver.
+ *   allowPrelaunch=true: ohne TOKEN_MINT nicht abbrechen, sondern im Vorstart-Modus laufen (nur Webseite).
  */
-export function loadConfig({ needKeypair = true } = {}) {
+export function loadConfig({ needKeypair = true, allowPrelaunch = false } = {}) {
   const cluster = env('SOLANA_CLUSTER', 'devnet');
   if (!DEFAULT_RPC[cluster]) {
     throw new Error(`SOLANA_CLUSTER muss devnet, mainnet-beta, testnet oder localnet sein (ist: "${cluster}")`);
   }
 
   const mintStr = env('TOKEN_MINT');
-  if (!mintStr) throw new Error('TOKEN_MINT fehlt in der .env (Contract-Adresse deines Tokens).');
+  const prelaunch = !mintStr;
+  if (prelaunch && !allowPrelaunch) {
+    throw new Error('TOKEN_MINT fehlt: Erst den Token erstellen, dann im Menü Punkt 1 (Einrichtung) die Contract-Adresse eintragen.');
+  }
 
   // Schlüssel aus Datei (eigener PC/VPS) oder direkt aus einer Umgebungsvariable (Cloud-Hosting).
   let rewardKeypair = null;
@@ -93,18 +98,18 @@ export function loadConfig({ needKeypair = true } = {}) {
   const secret = env('REWARD_WALLET_SECRET');
   if (secret) rewardKeypair = keypairFromSecret(secret);
   else if (keypairFile) rewardKeypair = loadKeypair(keypairFile);
-  if (needKeypair && !rewardKeypair) {
+  if (needKeypair && !prelaunch && !rewardKeypair) {
     throw new Error('Auszahl-Wallet fehlt: REWARD_WALLET_KEYPAIR (Datei) oder REWARD_WALLET_SECRET setzen.');
   }
   const rewardAddr = rewardKeypair ? rewardKeypair.publicKey.toBase58() : env('REWARD_WALLET_ADDRESS');
-  if (!rewardAddr) throw new Error('REWARD_WALLET_KEYPAIR oder REWARD_WALLET_ADDRESS muss gesetzt sein.');
-  const rewardWallet = pubkey('REWARD_WALLET_ADDRESS', rewardAddr);
+  if (!rewardAddr && !prelaunch) throw new Error('REWARD_WALLET_KEYPAIR oder REWARD_WALLET_ADDRESS muss gesetzt sein.');
+  const rewardWallet = rewardAddr ? pubkey('REWARD_WALLET_ADDRESS', rewardAddr) : null;
   if (rewardKeypair && env('REWARD_WALLET_ADDRESS') && env('REWARD_WALLET_ADDRESS') !== rewardAddr) {
     throw new Error('REWARD_WALLET_ADDRESS passt nicht zur Keypair-Datei in REWARD_WALLET_KEYPAIR.');
   }
 
   const exclude = new Set(ALWAYS_EXCLUDED);
-  exclude.add(rewardWallet.toBase58());
+  if (rewardWallet) exclude.add(rewardWallet.toBase58());
   for (const a of env('EXCLUDE_WALLETS', '').split(',').map((s) => s.trim()).filter(Boolean)) {
     exclude.add(pubkey('EXCLUDE_WALLETS', a).toBase58());
   }
@@ -114,11 +119,13 @@ export function loadConfig({ needKeypair = true } = {}) {
 
   return {
     cluster,
+    prelaunch,
     rpcUrl: env('SOLANA_RPC_URL', DEFAULT_RPC[cluster]),
     allowMainnet: bool('ALLOW_MAINNET', false),
-    mint: pubkey('TOKEN_MINT', mintStr),
-    tokenName: env('TOKEN_NAME', 'My Token'),
-    tokenSymbol: env('TOKEN_SYMBOL', 'TOKEN'),
+    mint: prelaunch ? null : pubkey('TOKEN_MINT', mintStr),
+    // Vor dem Launch dürfen Name und Symbol leer sein, die Webseite zeigt dann "Holder Rewards".
+    tokenName: env('TOKEN_NAME', prelaunch ? '' : 'My Token'),
+    tokenSymbol: env('TOKEN_SYMBOL', prelaunch ? '' : 'TOKEN').replace(/^\$/, ''),
     tokenImage: httpsUrl('TOKEN_IMAGE_URL'),
     links: {
       buy: httpsUrl('LINK_BUY'),

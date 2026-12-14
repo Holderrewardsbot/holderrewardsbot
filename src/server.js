@@ -19,6 +19,8 @@ const TYPES = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.json': 'application/json',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
 };
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -60,6 +62,7 @@ export function startServer({ cfg, connection, getState, decimals }) {
 
   let balanceCache = { at: 0, value: null };
   async function walletBalance() {
+    if (!cfg.rewardWallet) return 0n; // Vorstart ohne Auszahl-Wallet
     if (Date.now() - balanceCache.at < 15_000 && balanceCache.value !== null) return balanceCache.value;
     try {
       const v = BigInt(await connection.getBalance(cfg.rewardWallet, 'confirmed'));
@@ -87,16 +90,17 @@ export function startServer({ cfg, connection, getState, decimals }) {
     const pot = balance - cfg.reserveLamports - owed;
     refreshLogo();
     return {
+      prelaunch: Boolean(cfg.prelaunch),
       token: {
         name: cfg.tokenName,
         symbol: cfg.tokenSymbol,
-        mint: cfg.mint.toBase58(),
+        mint: cfg.mint ? cfg.mint.toBase58() : null,
         decimals,
         logo: logo ? '/logo' : null,
       },
       links: cfg.links ?? {},
       cluster: cfg.cluster,
-      rewardWallet: cfg.rewardWallet.toBase58(),
+      rewardWallet: cfg.rewardWallet ? cfg.rewardWallet.toBase58() : null,
       rules: {
         roundMinutes: cfg.roundMinutes,
         snapshotsPerRound: cfg.snapshotsPerRound,
@@ -181,7 +185,8 @@ export function startServer({ cfg, connection, getState, decimals }) {
       return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
     }
     const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
-    send(res, 200, fs.readFileSync(file), { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+    const cache = rel.startsWith('fonts/') ? 'public, max-age=2592000' : 'no-cache';
+    send(res, 200, fs.readFileSync(file), { 'Content-Type': type, 'Cache-Control': cache });
   }
 
   const server = http.createServer(async (req, res) => {
@@ -196,6 +201,7 @@ export function startServer({ cfg, connection, getState, decimals }) {
       }
       const m = url.pathname.match(/^\/api\/wallet\/([1-9A-HJ-NP-Za-km-z]{32,44})$/);
       if (m) {
+        if (cfg.prelaunch) return json(res, 503, { error: 'not_live' });
         try {
           new PublicKey(m[1]);
         } catch {
@@ -217,8 +223,8 @@ export function startServer({ cfg, connection, getState, decimals }) {
 
 // Direkt gestartet (npm run server): nur Webseite, ohne Bot. Braucht keinen privaten Schlüssel.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const cfg = loadConfig({ needKeypair: false });
+  const cfg = loadConfig({ needKeypair: false, allowPrelaunch: true });
   const connection = new Connection(cfg.rpcUrl, 'confirmed');
-  const { decimals } = await loadMintInfo(connection, cfg.mint);
+  const { decimals } = cfg.prelaunch ? { decimals: 0 } : await loadMintInfo(connection, cfg.mint);
   startServer({ cfg, connection, getState: cachedReader(statePath(cfg.dataDir)), decimals });
 }
