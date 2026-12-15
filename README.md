@@ -62,7 +62,7 @@ Excluded automatically: the reward wallet, burn addresses, all **program account
 
 1. Get your own RPC endpoint (e.g. Helius, free tier). The public mainnet RPC is too limited for continuous use.
 2. `npm run setup`: choose mainnet, enter the token address. The wizard creates a new reward wallet in `wallet/`, asks for the creator wallet's key for automatic fee claiming and starts in test mode (`DRY_RUN=true`).
-3. Back up the `wallet/` folder, send a little SOL to the reward wallet for network fees.
+3. Back up the `wallet/` folder. With a creator key no deposit is needed: while the reward wallet is empty, the creator wallet pays the fee for the claim (about 0.002 SOL needed there). Without one, send a little SOL to the reward wallet for network fees.
 4. `npm run check` (shows the claimable creator fees too), then `npm run round:dry` to see who would get how much. The test run simulates the claim without sending it.
 5. `npm run live`, then `npm start`. Watch one round with a small amount first.
 

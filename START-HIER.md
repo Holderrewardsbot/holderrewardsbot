@@ -34,7 +34,7 @@ Alles ist fertig gebaut. Du musst nur noch deine eigenen Daten eingeben und Geld
 ## 3. Geld in den Belohnungstopf
 
 - Die Adresse der Auszahl-Wallet steht am Ende der Einrichtung und in Menü **2**.
-- Schicke etwas SOL dorthin (z. B. 0,05) für die Netzwerkgebühren.
+- Mit Creator-Schlüssel musst du **nichts einzahlen**: Die Gebühr für die erste Abholung zahlt die Creator-Wallet (sie braucht dafür ca. 0,002 SOL), danach bezahlt der Topf seine Gebühren selbst. Ohne Creator-Schlüssel: etwas SOL dorthin schicken (z. B. 0,05).
 - **Creator-Gebühren holt der Bot selbst:** Am Ende jeder Runde holt er sie bei pump.fun ab (vor und nach der Graduation) und legt sie in denselben Topf. Abholen und Weiterleiten passieren in einer einzigen Transaktion. Menü **2** zeigt, wie viel gerade abholbar ist.
 - **Wichtig beim Erstellen auf pump.fun:** **keinen** „Holder Rewards“-Coin erstellen. Dann verteilt pump.fun die Fees selbst und bei diesem Bot kommt nichts an.
 - Nimm für den Launch am besten eine **eigene, neue Wallet**. Ihr Schlüssel liegt später auch bei Render, und pump.fun sammelt Fees pro Creator-Wallet (Fees anderer Coins derselben Wallet würden mit verteilt).
@@ -57,7 +57,7 @@ Deine Webseite läuft schon: **https://holderrewardsbot.onrender.com**, im **Vor
 
 Nach dem Token-Launch, damit sie live geht:
 
-1. Schritte 2 bis 4 oben (Menü 1, Wallet sichern, SOL einzahlen, Menü 2 + 3, Menü 5 LIVE).
+1. Schritte 2 bis 4 oben (Menü 1, Wallet sichern, Menü 2 + 3, Menü 5 LIVE).
 2. Menü **H** → `ZEIGEN` → alles kopieren.
 3. render.com → Dienst *holderrewardsbot* → **Environment** → **Edit** → alle alten Zeilen löschen → **Add from .env** → einfügen → **Save, rebuild and deploy**.
 4. Nach 2–3 Minuten zeigt die Seite deinen Token, die Runden-Uhr läuft. Den Bot auf dem PC dann **nicht** zusätzlich live laufen lassen.
