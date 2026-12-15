@@ -102,7 +102,8 @@ const tokenSymbol = (await p.ask('Symbol (ohne $)', old.TOKEN_MINT === mint.toBa
 
 // ---------- 4. Auszahl-Wallet ----------
 step(4, 'Auszahl-Wallet (aus ihr werden die Belohnungen bezahlt)');
-console.log('  Empfohlen: eine NEUE Wallet nur dafür. Nie deine Haupt- oder Creator-Wallet.');
+console.log('  Empfohlen: eine NEUE Wallet nur dafür (Auswahl 1). Nie deine Haupt- oder Creator-Wallet.');
+console.log('  Deine Creator-Wallet (mit der du den Coin erstellt hast) kommt erst im nächsten Schritt.');
 const walletRel = isMain ? './wallet/reward-wallet.json' : './devnet/reward-wallet.json';
 const walletFile = path.join(ROOT, walletRel);
 let reward = null;
@@ -118,10 +119,10 @@ if (!reward) {
     if (!['1', '2'].includes(a)) throw new Error('Bitte 1 oder 2 eingeben.');
     return a;
   });
-  reward =
-    choice === '1'
-      ? Keypair.generate()
-      : await p.askValid('Privater Schlüssel (Base58)', '', (a) => keypairFromSecret(a));
+  if (choice === '2') {
+    reward = await p.askValid('Privater Schlüssel (Base58, nur Enter = doch neue Wallet erstellen)', '', (a) => (a ? keypairFromSecret(a) : null));
+  }
+  reward ??= Keypair.generate();
   newWallet = true; // wird erst beim Speichern geschrieben
 }
 const rewardAddr = reward.publicKey.toBase58();
@@ -165,21 +166,27 @@ if (!curve) {
   if (existing?.publicKey.equals(curve.creator) && (await p.yes('Gespeicherten Creator-Schlüssel weiter benutzen?', true))) {
     creatorKp = existing;
   } else {
-    console.log('  1 = privaten Schlüssel der Creator-Wallet eingeben (Phantom: Einstellungen → Konto → Privaten Schlüssel anzeigen)');
+    console.log('  1 = privaten Schlüssel der Creator-Wallet eingeben');
+    console.log('      pump.fun: Profilbild → Einstellungen → Konto → Wallet exportieren');
+    console.log('      Phantom:  Einstellungen → Konto → Privaten Schlüssel anzeigen');
     console.log('  2 = nicht automatisch, ich hole selbst ab');
     const choice = await p.askValid('Auswahl', '1', (a) => {
       if (!['1', '2'].includes(a)) throw new Error('Bitte 1 oder 2 eingeben.');
       return a;
     });
     if (choice === '1') {
-      creatorKp = await p.askValid('Privater Schlüssel der Creator-Wallet (Base58)', '', (a) => {
+      creatorKp = await p.askValid('Privater Schlüssel der Creator-Wallet (Base58, nur Enter = selbst abholen)', '', (a) => {
+        if (!a) return null;
+        if (a === curve.creator.toBase58()) {
+          throw new Error('Das ist die Adresse der Creator-Wallet. Gebraucht wird ihr privater Schlüssel (ca. 88 Zeichen, siehe oben).');
+        }
         const kp = keypairFromSecret(a);
         if (!kp.publicKey.equals(curve.creator)) {
           throw new Error(`Dieser Schlüssel gehört zu ${kp.publicKey.toBase58()}, der Creator ist aber ${curve.creator.toBase58()}.`);
         }
         return kp;
       });
-      newCreator = true;
+      newCreator = Boolean(creatorKp);
     }
   }
   if (creatorKp) {
