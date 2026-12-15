@@ -97,7 +97,7 @@ try {
   console.log(c.yellow(`übersprungen (${String(err.message).split('\n')[0]}). Mit eigenem RPC klappt das.`));
 }
 
-const tokenName = await p.ask('Name für die Webseite', old.TOKEN_MINT === mint.toBase58() && old.TOKEN_NAME ? old.TOKEN_NAME : meta?.name || 'My Token');
+const tokenName = await p.ask('Name des Tokens (keine Adresse, einfach Enter)', old.TOKEN_MINT === mint.toBase58() && old.TOKEN_NAME ? old.TOKEN_NAME : meta?.name || 'My Token');
 const tokenSymbol = (await p.ask('Symbol (ohne $)', old.TOKEN_MINT === mint.toBase58() && old.TOKEN_SYMBOL ? old.TOKEN_SYMBOL : meta?.symbol || 'TOKEN')).replace(/^\$/, '');
 
 // ---------- 4. Auszahl-Wallet ----------

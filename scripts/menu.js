@@ -47,6 +47,7 @@ const ITEMS = [
   ['7', 'SOL aus der Auszahl-Wallet abziehen', () => run('scripts/withdraw.js')],
   ['8', 'Privaten Schlüssel anzeigen (Backup / Phantom)', () => run('scripts/wallet-export.js')],
   ['9', 'Demo-Webseite mit Beispieldaten', () => run('scripts/demo.js', [], { env: false })],
+  ['C', 'Creator-Schlüssel eintragen (pump.fun-Fees automatisch abholen)', () => run('scripts/creator-key.js')],
   ['H', 'Hosting: Einstellungen zum Einfügen beim Hoster (Render)', () => run('scripts/cloud-env.js')],
   ['0', 'Beenden', null],
 ];
