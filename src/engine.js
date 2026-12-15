@@ -22,6 +22,7 @@ const MAX_ROUND_HISTORY = 100;
 const MAX_WALLET_PAYOUTS = 20;
 const MAX_EXCLUDED_SHOWN = 20;
 const FEE_MARGIN = 100_000n; // 0.0001 SOL Puffer für die Transaktionsgebühr
+const PAYER_MIN_LAMPORTS = 1_000_000n; // darunter zahlt der Creator die Gebühr fürs Abholen (Konto-Mindestbestand + Gebühr)
 
 /** restore=false: Verlauf nicht sofort aus der Kette laden (index.js macht das nach dem Start der Webseite). */
 export async function createEngine(cfg, { restore = true } = {}) {
@@ -240,8 +241,19 @@ export class RewardEngine {
     const firstLine = (err) => String(err?.message ?? err).split('\n')[0];
 
     let plan;
+    let payer = reward;
     try {
-      plan = await planCreatorFeeClaim(connection, { mint: cfg.mint, creator: creator.publicKey, rewardWallet: reward.publicKey });
+      // Eine frische Auszahl-Wallet hat noch kein SOL für die Gebühr: dann zahlt der Creator die erste Abholung.
+      if (!creator.publicKey.equals(reward.publicKey)) {
+        const rewardLamports = BigInt(await connection.getBalance(reward.publicKey, 'confirmed'));
+        if (rewardLamports < PAYER_MIN_LAMPORTS) payer = creator;
+      }
+      plan = await planCreatorFeeClaim(connection, {
+        mint: cfg.mint,
+        creator: creator.publicKey,
+        rewardWallet: reward.publicKey,
+        payer: payer.publicKey,
+      });
     } catch (err) {
       log(`Creator-Fees: Prüfung fehlgeschlagen (${firstLine(err)}).`);
       return 0n;
@@ -258,7 +270,8 @@ export class RewardEngine {
     const parts = [plan.bondingCurve && `Bonding Curve ${formatSol(plan.bondingCurve)}`, plan.pumpSwap && `PumpSwap ${formatSol(plan.pumpSwap)}`]
       .filter(Boolean)
       .join(', ');
-    const signers = plan.creatorSigns && !creator.publicKey.equals(reward.publicKey) ? [reward, creator] : [reward];
+    const signers = [payer];
+    if (plan.creatorSigns && !creator.publicKey.equals(payer.publicKey)) signers.push(creator);
     const instructions = [ComputeBudgetProgram.setComputeUnitLimit({ units: 150_000 })];
     if (cfg.priorityFeeMicroLamports > 0) {
       instructions.push(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: cfg.priorityFeeMicroLamports }));
@@ -267,14 +280,17 @@ export class RewardEngine {
 
     try {
       const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
-      const message = new TransactionMessage({ payerKey: reward.publicKey, recentBlockhash: blockhash, instructions }).compileToV0Message();
+      const message = new TransactionMessage({ payerKey: payer.publicKey, recentBlockhash: blockhash, instructions }).compileToV0Message();
       const tx = new VersionedTransaction(message);
       tx.sign(signers);
 
       if (cfg.dryRun) {
         const sim = await connection.simulateTransaction(tx, { commitment: 'confirmed' });
         if (sim.value.err) {
-          const hint = sim.value.err === 'AccountNotFound' ? ' (die Auszahl-Wallet braucht etwas SOL für die Gebühr)' : '';
+          const hint =
+            sim.value.err === 'AccountNotFound' || JSON.stringify(sim.value.err).includes('InsufficientFunds')
+              ? ' (für die Gebühr braucht die Auszahl- oder die Creator-Wallet ca. 0,002 SOL)'
+              : '';
           log(`TESTLAUF: Abholen der Creator-Fees würde scheitern: ${JSON.stringify(sim.value.err)}${hint}`);
           for (const l of (sim.value.logs ?? []).slice(-4)) log(`   ${l}`);
           return 0n;

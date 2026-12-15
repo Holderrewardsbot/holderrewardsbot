@@ -109,8 +109,9 @@ export function collectCoinCreatorFeeInstruction(creator, creatorWsolAccount) {
  * @returns {Promise<{ amount: bigint, bondingCurve: bigint, pumpSwap: bigint, instructions: TransactionInstruction[],
  *   creatorSigns: boolean, skip?: string, curve?: object }>}
  *   skip ist gesetzt, wenn für diesen Token nichts abzuholen geht (Grund als Text).
+ *   payer zahlt Gebühr und Kontomiete: normalerweise die Auszahl-Wallet, solange sie leer ist der Creator.
  */
-export async function planCreatorFeeClaim(connection, { mint, creator, rewardWallet }) {
+export async function planCreatorFeeClaim(connection, { mint, creator, rewardWallet, payer = rewardWallet }) {
   const empty = { amount: 0n, bondingCurve: 0n, pumpSwap: 0n, instructions: [], creatorSigns: false };
   const vault = creatorVaultAddress(creator);
   const ammVault = getAssociatedTokenAddressSync(NATIVE_MINT, ammVaultAuthority(creator), true);
@@ -157,8 +158,8 @@ export async function planCreatorFeeClaim(connection, { mint, creator, rewardWal
     // WSOL landet im WSOL-Konto des Creators und wird durch Schließen zu normalem SOL.
     // Legt die Auszahl-Wallet das Konto an, bekommt sie die Kontomiete über die Weiterleitung zurück.
     if (!wsolInfo) {
-      instructions.push(createAssociatedTokenAccountIdempotentInstruction(rewardWallet, creatorWsol, creator, NATIVE_MINT));
-      forward += BigInt(await connection.getMinimumBalanceForRentExemption(ACCOUNT_SIZE));
+      instructions.push(createAssociatedTokenAccountIdempotentInstruction(payer, creatorWsol, creator, NATIVE_MINT));
+      if (!payer.equals(creator)) forward += BigInt(await connection.getMinimumBalanceForRentExemption(ACCOUNT_SIZE));
     }
     instructions.push(collectCoinCreatorFeeInstruction(creator, creatorWsol));
     instructions.push(createCloseAccountInstruction(creatorWsol, creator, creator));
