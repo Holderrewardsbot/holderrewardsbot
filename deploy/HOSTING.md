@@ -80,6 +80,6 @@ Das Skript installiert Node.js 22, richtet den Bot als Dienst ein (startet autom
 
 ## Egal welcher Weg
 
-- **Auszahl-Wallet auffüllen:** Creator-Gebühren auf pump.fun abholen und an die Auszahl-Wallet schicken. Der Bot verteilt sie in der nächsten Runde.
-- **Backup:** `wallet/reward-wallet.json` sicher aufbewahren (USB-Stick, Passwort-Manager). Ohne diese Datei ist das Guthaben verloren.
+- **Auszahl-Wallet auffüllen:** Mit Creator-Schlüssel (Menü 1, Schritt 5) holt der Bot die pump.fun-Creator-Fees jede Runde selbst ab. Menü H gibt dafür zusätzlich `CREATOR_WALLET_SECRET` für den Hoster aus. Ohne Schlüssel: auf pump.fun abholen und an die Auszahl-Wallet schicken.
+- **Backup:** den Ordner `wallet/` sicher aufbewahren (USB-Stick, Passwort-Manager). Ohne `reward-wallet.json` ist das Guthaben verloren.
 - **Projekt beenden:** Bot stoppen, dann START.bat → 7 (SOL abziehen).
