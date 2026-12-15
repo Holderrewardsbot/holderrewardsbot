@@ -132,7 +132,12 @@ export async function planCreatorFeeClaim(connection, { mint, creator, rewardWal
     return { ...base, skip: 'Für den Token ist Fee-Sharing eingerichtet: pump.fun verteilt die Fees an die eingetragenen Wallets.' };
   }
   if (!curve.creator.equals(creator)) {
-    return { ...base, skip: `Creator laut pump.fun ist ${curve.creator.toBase58()}, nicht ${creator.toBase58()}.` };
+    return {
+      ...base,
+      skip:
+        `Creator laut pump.fun ist ${curve.creator.toBase58()}, nicht ${creator.toBase58()}. ` +
+        'Zum automatischen Abholen den Schlüssel dieser Creator-Wallet eintragen (Menü 1, Schritt 5 · beim Hoster CREATOR_WALLET_SECRET).',
+    };
   }
 
   const vaultRent = vaultInfo ? BigInt(await connection.getMinimumBalanceForRentExemption(vaultInfo.data.length)) : 0n;
