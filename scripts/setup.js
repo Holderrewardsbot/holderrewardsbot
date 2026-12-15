@@ -334,10 +334,16 @@ ok('Einstellungen gespeichert (.env).');
 console.log(`\n${c.bold('So geht es weiter:')}`);
 let n = 1;
 if (isMain) {
-  console.log(`  ${n++}. ${c.bold('Sichere die Datei ' + walletRel)} (z. B. auf einen USB-Stick). Wer sie hat, hat das Geld.`);
-  console.log(`  ${n++}. Schicke etwas SOL an die Auszahl-Wallet (Reserve für Gebühren, z. B. 0,05):\n       ${c.bold(rewardAddr)}`);
-  if (creatorMode === 'manual') console.log('     Creator-Gebühren von pump.fun: dort abholen und an diese Adresse senden.');
-  else console.log('     Die Creator-Fees holt der Bot jede Runde selbst von pump.fun ab.');
+  console.log(`  ${n++}. ${c.bold('Sichere den Ordner wallet/')} (z. B. auf einen USB-Stick). Wer ihn hat, hat das Geld.`);
+  if (creatorMode === 'key') {
+    console.log(`     Auszahl-Wallet: ${c.bold(rewardAddr)}`);
+    console.log('     Einzahlen ist nicht nötig: Der Bot holt die Creator-Fees jede Runde selbst ab. Die Gebühr für die');
+    console.log('     erste Abholung zahlt die Creator-Wallet (sie braucht dafür ca. 0,002 SOL), danach zahlt der Topf selbst.');
+  } else {
+    console.log(`  ${n++}. Schicke etwas SOL an die Auszahl-Wallet (Reserve für Gebühren, z. B. 0,05):\n       ${c.bold(rewardAddr)}`);
+    if (creatorMode === 'manual') console.log('     Creator-Gebühren von pump.fun: dort abholen und an diese Adresse senden.');
+    else console.log('     Die Creator-Fees holt der Bot jede Runde selbst von pump.fun ab.');
+  }
 }
 console.log(`  ${n++}. Menü 2 „Alles prüfen“`);
 console.log(`  ${n++}. Menü 3 „Testlauf“: zeigt, wer wie viel bekäme`);
