@@ -151,7 +151,7 @@ const num = (min, max) => (a) => {
   if (!Number.isFinite(n) || n < min || n > max) throw new Error(`Bitte eine Zahl zwischen ${min} und ${max}.`);
   return String(n);
 };
-const roundMinutes = await p.askValid('Alle wie viele Minuten auszahlen?', prev.ROUND_MINUTES ?? (isMain ? '60' : '3'), num(1, 10080));
+const roundMinutes = await p.askValid('Alle wie viele Minuten auszahlen?', prev.ROUND_MINUTES ?? (isMain ? '30' : '3'), num(1, 10080));
 const snapshots = await p.askValid('Zufällige Snapshots pro Runde', prev.SNAPSHOTS_PER_ROUND ?? (Number(roundMinutes) >= 20 ? '4' : '2'), num(1, 48));
 const percent = await p.askValid('Wie viel % des Topfs pro Runde verteilen?', prev.DISTRIBUTE_PERCENT ?? '100', num(1, 100));
 const minBalance = await p.askValid(`Mindestbestand in ${tokenSymbol}-Tokens (0 = alle)`, prev.MIN_TOKEN_BALANCE ?? '0', (a) => {
