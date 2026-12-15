@@ -176,9 +176,11 @@ const urlCheck = (a) => {
 };
 const sameToken = old.TOKEN_MINT === mint.toBase58();
 const linkBuy = await p.askValid('Kaufen-Link', sameToken && old.LINK_BUY ? old.LINK_BUY : isMain ? `https://pump.fun/coin/${mint.toBase58()}` : '-', urlCheck);
-const linkX = await p.askValid('X / Twitter', sameToken ? old.LINK_X ?? '' : '', urlCheck);
-const linkTg = await p.askValid('Telegram', sameToken ? old.LINK_TELEGRAM ?? '' : '', urlCheck);
-const linkWeb = await p.askValid('Eigene Webseite', sameToken ? old.LINK_WEBSITE ?? '' : '', urlCheck);
+// Projekt-Links bleiben auch beim ersten Token nach dem Vorstart (vorher kein TOKEN_MINT) erhalten.
+const keepLinks = sameToken || !old.TOKEN_MINT;
+const linkX = await p.askValid('X / Twitter', keepLinks ? old.LINK_X ?? '' : '', urlCheck);
+const linkTg = await p.askValid('Telegram', keepLinks ? old.LINK_TELEGRAM ?? '' : '', urlCheck);
+const linkWeb = await p.askValid('Eigene Webseite', keepLinks ? old.LINK_WEBSITE ?? '' : '', urlCheck);
 const port = await p.askValid('Port der Webseite', old.PORT ?? '3000', num(1, 65535));
 
 // ---------- Zusammenfassung ----------
