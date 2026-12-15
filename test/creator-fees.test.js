@@ -68,6 +68,9 @@ function fakeConnection(accounts, extra = {}) {
     async getMinimumBalanceForRentExemption(len) {
       return len === 0 ? RENT0 : RENT_TOKEN;
     },
+    async getBalance(pk) {
+      return accounts[pk.toBase58()]?.lamports ?? 0;
+    },
     async getLatestBlockhash() {
       return { blockhash: Keypair.generate().publicKey.toBase58(), lastValidBlockHeight: 100 };
     },
@@ -149,6 +152,18 @@ test('PumpSwap-Topf: WSOL-Konto anlegen, abholen, auspacken, Miete zurück an di
   assert.equal(BigInt(forwarded(plan).lamports), SOL / 100n + SOL / 20n + BigInt(RENT_TOKEN));
 });
 
+test('Creator zahlt selbst (Auszahl-Wallet leer): WSOL-Konto auf seine Kosten, Miete wird nicht weitergeleitet', async () => {
+  const s = setup({ ammSol: SOL / 20n });
+  const plan = await planCreatorFeeClaim(fakeConnection(s.accounts), {
+    mint: s.mint,
+    creator: s.creator,
+    rewardWallet: s.rewardKp.publicKey,
+    payer: s.creator,
+  });
+  assert.ok(plan.instructions[0].keys[0].pubkey.equals(s.creator), 'Creator legt das WSOL-Konto an');
+  assert.equal(BigInt(forwarded(plan).lamports), SOL / 20n);
+});
+
 test('Vorhandenes WSOL-Konto: keine Miete weiterleiten', async () => {
   const s = setup({ ammSol: SOL / 20n, wsolExists: true });
   const plan = await planCreatorFeeClaim(fakeConnection(s.accounts), { mint: s.mint, creator: s.creator, rewardWallet: s.rewardKp.publicKey });
@@ -217,6 +232,7 @@ function engineFor(s, conn, overrides = {}) {
 
 test('Engine live: eine Transaktion, von Auszahl- und Creator-Wallet unterschrieben', async () => {
   const s = setup({ vaultSol: SOL / 10n });
+  s.accounts[s.rewardKp.publicKey.toBase58()] = { lamports: Number(SOL / 50n), data: Buffer.alloc(0) };
   const conn = fakeConnection(s.accounts);
   const preview = await engineFor(s, conn).collectCreatorFees();
   assert.equal(preview, 0n, 'live zählt der echte Kontostand, nicht die Vorschau');
@@ -226,6 +242,17 @@ test('Engine live: eine Transaktion, von Auszahl- und Creator-Wallet unterschrie
   assert.ok(keys[0].equals(s.rewardKp.publicKey), 'Auszahl-Wallet zahlt die Gebühr');
   assert.equal(tx.message.header.numRequiredSignatures, 2);
   assert.ok(keys.slice(0, 2).some((k) => k.equals(s.creator)), 'Creator unterschreibt die Weiterleitung');
+});
+
+test('Engine mit leerer Auszahl-Wallet: Creator zahlt die Gebühr und unterschreibt allein', async () => {
+  const s = setup({ vaultSol: SOL / 10n });
+  const conn = fakeConnection(s.accounts);
+  await engineFor(s, conn).collectCreatorFees();
+  assert.equal(conn.sent.length, 1);
+  const tx = VersionedTransaction.deserialize(conn.sent[0]);
+  assert.ok(tx.message.staticAccountKeys[0].equals(s.creator), 'Creator zahlt die Gebühr');
+  assert.equal(tx.message.header.numRequiredSignatures, 1);
+  assert.ok(tx.message.staticAccountKeys.some((k) => k.equals(s.rewardKp.publicKey)), 'Fees gehen trotzdem an die Auszahl-Wallet');
 });
 
 test('Engine im Testlauf: simuliert nur und zählt den Betrag in die Vorschau', async () => {
