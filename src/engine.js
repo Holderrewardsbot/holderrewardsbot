@@ -7,8 +7,11 @@ import {
   SendTransactionError,
   SystemProgram,
   Transaction,
+  TransactionMessage,
+  VersionedTransaction,
 } from '@solana/web3.js';
 import { assertNetwork } from './config.js';
+import { planCreatorFeeClaim } from './creator-fees.js';
 import { loadMintInfo, takeSnapshot } from './snapshot.js';
 import { allocate, computePot, computeWeights, selectPayouts } from './rewards.js';
 import { loadState, saveState, statePath } from './store.js';
@@ -32,6 +35,9 @@ export async function createEngine(cfg, { restore = true } = {}) {
       `(${mintInfo.programId.toBase58().startsWith('TokenzQd') ? 'Token-2022' : 'SPL Token'}, ${mintInfo.decimals} Dezimalstellen)`,
   );
   log(`Auszahl-Wallet: ${cfg.rewardWallet.toBase58()}${cfg.dryRun ? ' | TESTLAUF: es wird nichts gesendet' : ''}`);
+  if (cfg.creatorKeypair && cfg.claimCreatorFees) {
+    log(`Creator-Wallet: ${cfg.creatorKeypair.publicKey.toBase58()} | Creator-Fees werden jede Runde abgeholt und weitergeleitet`);
+  }
   return engine;
 }
 
@@ -167,7 +173,9 @@ export class RewardEngine {
     if (!round.snapshots.length) await this.snapshot();
 
     const weights = computeWeights(round.snapshots, cfg.weightMode, this.minBalanceRaw);
-    const balance = BigInt(await this.connection.getBalance(cfg.rewardWallet, 'confirmed'));
+    // Erst die Creator-Fees in die Auszahl-Wallet holen, dann den Topf berechnen.
+    const claimPreview = await this.collectCreatorFees();
+    const balance = BigInt(await this.connection.getBalance(cfg.rewardWallet, 'confirmed')) + claimPreview;
     const owedBefore = this.owedTotal();
     const { available, pot } = computePot({
       balance,
@@ -215,6 +223,78 @@ export class RewardEngine {
 
     await this.payout(round.id);
     return { roundId: round.id, allocated, holders: weights.size, shares };
+  }
+
+  // ---------- Creator-Fees ----------
+
+  /**
+   * Holt die pump.fun-Creator-Fees ab und leitet sie in derselben Transaktion an die Auszahl-Wallet.
+   * Fehler halten die Runde nie auf: dann wird eben in der nächsten Runde abgeholt.
+   * @returns {Promise<bigint>} im Testlauf der Betrag, der abgeholt würde (für die Vorschau), sonst 0n
+   */
+  async collectCreatorFees() {
+    const { cfg, connection } = this;
+    if (!cfg.claimCreatorFees || !cfg.rewardKeypair) return 0n;
+    const reward = cfg.rewardKeypair;
+    const creator = cfg.creatorKeypair ?? reward; // ohne Creator-Schlüssel: nur wenn die Auszahl-Wallet selbst der Creator ist
+    const firstLine = (err) => String(err?.message ?? err).split('\n')[0];
+
+    let plan;
+    try {
+      plan = await planCreatorFeeClaim(connection, { mint: cfg.mint, creator: creator.publicKey, rewardWallet: reward.publicKey });
+    } catch (err) {
+      log(`Creator-Fees: Prüfung fehlgeschlagen (${firstLine(err)}).`);
+      return 0n;
+    }
+    if (plan.skip) {
+      // Gleichen Grund nur einmal melden, nicht jede Runde.
+      if (this.creatorFeeNote !== plan.skip) log(`Creator-Fees werden nicht automatisch abgeholt: ${plan.skip}`);
+      this.creatorFeeNote = plan.skip;
+      return 0n;
+    }
+    this.creatorFeeNote = null;
+    if (!plan.amount) return 0n;
+
+    const parts = [plan.bondingCurve && `Bonding Curve ${formatSol(plan.bondingCurve)}`, plan.pumpSwap && `PumpSwap ${formatSol(plan.pumpSwap)}`]
+      .filter(Boolean)
+      .join(', ');
+    const signers = plan.creatorSigns && !creator.publicKey.equals(reward.publicKey) ? [reward, creator] : [reward];
+    const instructions = [ComputeBudgetProgram.setComputeUnitLimit({ units: 150_000 })];
+    if (cfg.priorityFeeMicroLamports > 0) {
+      instructions.push(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: cfg.priorityFeeMicroLamports }));
+    }
+    instructions.push(...plan.instructions);
+
+    try {
+      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+      const message = new TransactionMessage({ payerKey: reward.publicKey, recentBlockhash: blockhash, instructions }).compileToV0Message();
+      const tx = new VersionedTransaction(message);
+      tx.sign(signers);
+
+      if (cfg.dryRun) {
+        const sim = await connection.simulateTransaction(tx, { commitment: 'confirmed' });
+        if (sim.value.err) {
+          const hint = sim.value.err === 'AccountNotFound' ? ' (die Auszahl-Wallet braucht etwas SOL für die Gebühr)' : '';
+          log(`TESTLAUF: Abholen der Creator-Fees würde scheitern: ${JSON.stringify(sim.value.err)}${hint}`);
+          for (const l of (sim.value.logs ?? []).slice(-4)) log(`   ${l}`);
+          return 0n;
+        }
+        log(`TESTLAUF: würde ${formatSol(plan.amount)} SOL Creator-Fees abholen (${parts}) und in den Topf legen.`);
+        return plan.amount;
+      }
+
+      const sig = base58(tx.signatures[0]);
+      await connection.sendRawTransaction(tx.serialize(), { skipPreflight: false, maxRetries: 5 });
+      const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+      if (res.value.err) {
+        log(`Creator-Fees abholen fehlgeschlagen (${JSON.stringify(res.value.err)}), nächster Versuch in der nächsten Runde.`);
+        return 0n;
+      }
+      log(`✓ ${formatSol(plan.amount)} SOL Creator-Fees abgeholt (${parts}), Tx ${sig}`);
+    } catch (err) {
+      log(`Creator-Fees abholen fehlgeschlagen (${firstLine(err)}), nächster Versuch in der nächsten Runde.`);
+    }
+    return 0n;
   }
 
   // ---------- Auszahlung ----------

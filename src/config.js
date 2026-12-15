@@ -108,8 +108,16 @@ export function loadConfig({ needKeypair = true, allowPrelaunch = false } = {}) 
     throw new Error('REWARD_WALLET_ADDRESS passt nicht zur Keypair-Datei in REWARD_WALLET_KEYPAIR.');
   }
 
+  // Optional: Creator-Wallet des Tokens, damit der Bot die pump.fun-Creator-Fees selbst abholt.
+  let creatorKeypair = null;
+  const creatorSecret = env('CREATOR_WALLET_SECRET');
+  const creatorFile = env('CREATOR_WALLET_KEYPAIR');
+  if (creatorSecret) creatorKeypair = keypairFromSecret(creatorSecret);
+  else if (creatorFile) creatorKeypair = loadKeypair(creatorFile);
+
   const exclude = new Set(ALWAYS_EXCLUDED);
   if (rewardWallet) exclude.add(rewardWallet.toBase58());
+  if (creatorKeypair) exclude.add(creatorKeypair.publicKey.toBase58()); // Projekt-Wallet: bekommt keine Belohnung
   for (const a of env('EXCLUDE_WALLETS', '').split(',').map((s) => s.trim()).filter(Boolean)) {
     exclude.add(pubkey('EXCLUDE_WALLETS', a).toBase58());
   }
@@ -135,7 +143,10 @@ export function loadConfig({ needKeypair = true, allowPrelaunch = false } = {}) 
     },
     rewardKeypair,
     rewardWallet,
-    roundMinutes: num('ROUND_MINUTES', 30,{ min: 1, max: 60 * 24 * 7 }),
+    creatorKeypair,
+    // true: Creator-Fees bei pump.fun automatisch abholen (Creator-Wallet oder Auszahl-Wallet ist der Creator).
+    claimCreatorFees: bool('CLAIM_CREATOR_FEES', true),
+    roundMinutes: num('ROUND_MINUTES', 30, { min: 1, max: 60 * 24 * 7 }),
     snapshotsPerRound: num('SNAPSHOTS_PER_ROUND', 4, { min: 1, max: 48 }),
     weightMode,
     distributePercent: num('DISTRIBUTE_PERCENT', 100, { min: 0, max: 100 }),
