@@ -79,6 +79,8 @@ Andere Wege (Railway, eigener Server, eigener PC): **[deploy/HOSTING.md](deploy/
 | **7** | SOL aus der Auszahl-Wallet abziehen (z. B. wenn du aufhörst) |
 | **8** | Privaten Schlüssel anzeigen (Backup / Phantom) |
 | **9** | Demo-Webseite mit Beispieldaten |
+| **C** | Nur den Creator-Schlüssel eintragen (pump.fun-Fees automatisch abholen) |
+| **H** | Einstellungen zum Einfügen bei Render |
 
 ## Wenn etwas nicht klappt
 
