@@ -28,13 +28,14 @@ Without `TOKEN_MINT` the app starts in pre-launch mode: only the website runs, s
 
 ## Where the money comes from
 
-The bot distributes what sits in the **reward wallet**, minus `RESERVE_SOL` and minus amounts already allocated but not yet paid. How SOL gets there is up to the project, for example:
+The bot distributes what sits in the **reward wallet**, minus `RESERVE_SOL` and minus amounts already allocated but not yet paid.
 
-- claiming creator fees (e.g. on pump.fun) and sending them to the reward wallet
-- revenue from a product
-- manual deposits
+**pump.fun creator fees are claimed automatically.** Give the bot the creator wallet's key (`CREATOR_WALLET_KEYPAIR`, or `CREATOR_WALLET_SECRET` for cloud hosting; the setup wizard asks for it and checks it is really the coin's creator). At the end of every round, before the pot is calculated, it claims the fees from the bonding curve vault (`collect_creator_fee_v2`) and, after graduation, from the PumpSwap vault (`collect_coin_creator_fee`), and forwards exactly that amount to the reward wallet in the **same transaction**: all or nothing. If the reward wallet itself created the coin, no extra key is needed.
 
-Claiming creator fees automatically is deliberately **not** built in: the server would need the creator wallet's key, which is an unnecessary risk.
+- The creator wallet is excluded from rewards automatically.
+- pump.fun keeps one fee vault per creator wallet, so fees from other coins launched with the same wallet are claimed too. Launch with a dedicated wallet.
+- Nothing to claim for pump.fun "holder rewards" coins (pump.fun pays holders itself), cashback coins, non-SOL pairs or coins with fee sharing. The bot logs the reason once.
+- `CLAIM_CREATOR_FEES=false` turns it off. Manual deposits always work too.
 
 ## How shares are calculated
 
@@ -49,7 +50,8 @@ Excluded automatically: the reward wallet, burn addresses, all **program account
 
 ## Safety
 
-- Use a **dedicated wallet** for rewards, never a main or creator wallet. Keep only as much SOL in it as should be distributed.
+- Use a **dedicated wallet** for rewards, never a main wallet. Keep only as much SOL in it as should be distributed.
+- With `CREATOR_WALLET_*` set, the host holds the creator wallet's key too. Launch the coin with a fresh wallet that holds nothing else.
 - The keypair file and `.env` are secret; `.gitignore` keeps them out of Git.
 - **Mainnet lock:** the bot asks the RPC which network it really is (genesis hash). Mainnet only runs with `ALLOW_MAINNET=true`.
 - **No double payouts:** every transaction is stored before it is sent. After a crash the bot checks whether it landed and records or discards it. A lock file stops two bots from running at once.
@@ -59,9 +61,9 @@ Excluded automatically: the reward wallet, burn addresses, all **program account
 ## Going live on mainnet
 
 1. Get your own RPC endpoint (e.g. Helius, free tier). The public mainnet RPC is too limited for continuous use.
-2. `npm run setup`: choose mainnet, enter the token address. The wizard creates a new reward wallet in `wallet/` and starts in test mode (`DRY_RUN=true`).
-3. Back up the wallet file, send some SOL to the reward wallet.
-4. `npm run check`, then `npm run round:dry` to see who would get how much.
+2. `npm run setup`: choose mainnet, enter the token address. The wizard creates a new reward wallet in `wallet/`, asks for the creator wallet's key for automatic fee claiming and starts in test mode (`DRY_RUN=true`).
+3. Back up the `wallet/` folder, send a little SOL to the reward wallet for network fees.
+4. `npm run check` (shows the claimable creator fees too), then `npm run round:dry` to see who would get how much. The test run simulates the claim without sending it.
 5. `npm run live`, then `npm start`. Watch one round with a small amount first.
 
 ## Hosting
@@ -87,6 +89,7 @@ If holders are promised a share of revenue, the token may count as a security or
 | `src/index.js` | Starts bot and website (`npm start`), or only the website in pre-launch mode |
 | `src/engine.js` | Rounds, snapshots, allocation, payouts, crash safety |
 | `src/rewards.js` | Pure calculation logic (weights, shares, selection) |
+| `src/creator-fees.js` | Claims pump.fun creator fees (bonding curve and PumpSwap) and forwards them to the reward wallet |
 | `src/history.js` | Payout memo and rebuilding the history from the chain |
 | `src/snapshot.js` | Reads all holders from the chain (SPL Token and Token-2022) |
 | `src/metadata.js` | Reads token name, symbol and logo |

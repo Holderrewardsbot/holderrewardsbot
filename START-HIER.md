@@ -24,7 +24,8 @@ Alles ist fertig gebaut. Du musst nur noch deine eigenen Daten eingeben und Geld
 | Token-Adresse | **deine CA**. Name, Symbol und Logo werden automatisch gelesen. Rechtsklick fügt im Fenster ein. |
 | Name / Symbol | einfach Enter |
 | Auszahl-Wallet | `1` = neue Wallet erstellen (empfohlen) |
-| Wallets, die nichts bekommen | deine Dev-Wallet(s), mehrere mit Komma. Der Assistent zeigt dir die größten Holder als Hilfe. |
+| Creator-Fees | `1` und den **privaten Schlüssel deiner Creator-Wallet** einfügen (die Wallet, mit der du den Coin erstellt hast). Der Assistent prüft, ob sie wirklich der Creator ist. Ab dann holt der Bot die Fees selbst ab. |
+| Wallets, die nichts bekommen | weitere Team-Wallets, mehrere mit Komma (die Creator-Wallet ist automatisch ausgeschlossen). Der Assistent zeigt dir die größten Holder als Hilfe. |
 | Regeln | Enter übernimmt die Vorschläge: alle 30 Minuten, 100 % des Topfs |
 | Links | Der Kaufen-Link ist schon ausgefüllt, X/Telegram eintragen, Rest mit Enter |
 
@@ -33,8 +34,10 @@ Alles ist fertig gebaut. Du musst nur noch deine eigenen Daten eingeben und Geld
 ## 3. Geld in den Belohnungstopf
 
 - Die Adresse der Auszahl-Wallet steht am Ende der Einrichtung und in Menü **2**.
-- Schicke SOL dorthin. Das ist der Topf, der an die Holder verteilt wird.
-- **Creator-Gebühren:** auf pump.fun mit deiner Creator-Wallet abholen und an die Auszahl-Wallet weiterschicken. Das machst du selbst, so oft du willst. Der Bot bekommt absichtlich keinen Zugriff auf deine Creator-Wallet.
+- Schicke etwas SOL dorthin (z. B. 0,05) für die Netzwerkgebühren.
+- **Creator-Gebühren holt der Bot selbst:** Am Ende jeder Runde holt er sie bei pump.fun ab (vor und nach der Graduation) und legt sie in denselben Topf. Abholen und Weiterleiten passieren in einer einzigen Transaktion. Menü **2** zeigt, wie viel gerade abholbar ist.
+- **Wichtig beim Erstellen auf pump.fun:** **keinen** „Holder Rewards“-Coin erstellen. Dann verteilt pump.fun die Fees selbst und bei diesem Bot kommt nichts an.
+- Nimm für den Launch am besten eine **eigene, neue Wallet**. Ihr Schlüssel liegt später auch bei Render, und pump.fun sammelt Fees pro Creator-Wallet (Fees anderer Coins derselben Wallet würden mit verteilt).
 
 ## 4. Testen, dann live
 
@@ -86,11 +89,12 @@ Andere Wege (Railway, eigener Server, eigener PC): **[deploy/HOSTING.md](deploy/
 | „Der Bot läuft gerade“ (Menü 7) | Zuerst das Bot-Fenster schließen |
 | Webseite: „Next payout –“ | Der Bot läuft nicht, nur die Webseite (Menü 4 statt 6) |
 | Webseite: „Launch in preparation“ | Vorstart-Modus: `TOKEN_MINT` ist leer. Menü 1 ausführen (bei Render: Variablen neu einfügen) |
-| „reicht nur für Reserve“ | Mehr SOL in die Auszahl-Wallet legen |
+| „reicht nur für Reserve“ | Mehr SOL in die Auszahl-Wallet legen, oder warten, bis Creator-Fees anfallen |
+| „Creator-Fees werden nicht automatisch abgeholt“ | Steht der Grund dabei („Holder Rewards“-Coin, anderer Creator …). Bei „anderer Creator“: Menü 1 und den Schlüssel der richtigen Wallet eingeben |
 
 ## Wichtig
 
-- `.env` und den Ordner `wallet/` **niemandem geben** und nirgends hochladen. Niemand vom Support fragt danach.
+- `.env` und den Ordner `wallet/` **niemandem geben** und nirgends hochladen. Niemand vom Support fragt danach. Dort liegt jetzt auch der Schlüssel deiner Creator-Wallet.
 - Bot nie gleichzeitig auf zwei Rechnern live laufen lassen.
 - **Rechtliches:** Wenn Holder einen Anteil an Einnahmen bekommen, kann der Token in der EU als Wertpapier oder Krypto-Asset unter MiCA gelten (BaFin). Dazu kommen Steuern. Lass das vor dem Start prüfen.
 - Ohne echtes Geld ausprobieren: Menü **9** (Demo) oder der Devnet-Test in der [README](README.md).
