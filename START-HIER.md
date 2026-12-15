@@ -25,7 +25,7 @@ Alles ist fertig gebaut. Du musst nur noch deine eigenen Daten eingeben und Geld
 | Name / Symbol | einfach Enter |
 | Auszahl-Wallet | `1` = neue Wallet erstellen (empfohlen) |
 | Wallets, die nichts bekommen | deine Dev-Wallet(s), mehrere mit Komma. Der Assistent zeigt dir die größten Holder als Hilfe. |
-| Regeln | Enter übernimmt die Vorschläge: jede Stunde, 100 % des Topfs |
+| Regeln | Enter übernimmt die Vorschläge: alle 30 Minuten, 100 % des Topfs |
 | Links | Der Kaufen-Link ist schon ausgefüllt, X/Telegram eintragen, Rest mit Enter |
 
 3. **Wallet sichern.** Die neue Auszahl-Wallet liegt in `wallet/reward-wallet.json`. Kopiere die Datei auf einen USB-Stick. Oder: Menü **8** zeigt den Schlüssel zum Import in Phantom. Ohne Backup ist das Guthaben bei einem PC-Defekt weg.
