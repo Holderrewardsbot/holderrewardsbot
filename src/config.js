@@ -58,8 +58,20 @@ export function keypairFromSecret(secret) {
   } catch {
     throw new Error('Privater Schlüssel hat ein unbekanntes Format (erwartet: [..] oder Base58).');
   }
-  if (bytes.length !== 64) throw new Error(`Privater Schlüssel hat ${bytes.length} statt 64 Bytes.`);
-  return Keypair.fromSecretKey(bytes);
+  if (bytes.length === 32) {
+    throw new Error('Das ist eine Wallet-Adresse (öffentlich), kein privater Schlüssel. Ein privater Schlüssel ist ca. 88 Zeichen lang.');
+  }
+  if (s.length % 2 === 0 && s.length > 20 && s.slice(0, s.length / 2) === s.slice(s.length / 2)) {
+    throw new Error('Der Text ist doppelt eingefügt. Bitte genau einmal einfügen.');
+  }
+  if (bytes.length !== 64) {
+    throw new Error(`Das ist kein gültiger privater Schlüssel (${s.length} Zeichen). Er ist ca. 88 Zeichen lang: bitte genau einmal komplett einfügen.`);
+  }
+  try {
+    return Keypair.fromSecretKey(bytes);
+  } catch {
+    throw new Error('Ungültiger privater Schlüssel (Teile fehlen oder sind doppelt). Bitte neu kopieren und genau einmal einfügen.');
+  }
 }
 
 function httpsUrl(name) {
