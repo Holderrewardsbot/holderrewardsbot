@@ -6,6 +6,7 @@ import { Connection } from '@solana/web3.js';
 import { assertNetwork, loadConfig } from '../src/config.js';
 import { loadMintInfo, takeSnapshot } from '../src/snapshot.js';
 import { computePot, computeWeights } from '../src/rewards.js';
+import { planCreatorFeeClaim } from '../src/creator-fees.js';
 import { loadState, statePath } from '../src/store.js';
 import { decimalToRaw, formatSol, sumBig } from '../src/util.js';
 import { c, fail, ok, shortRpc, warn } from './lib/cli.js';
@@ -70,6 +71,21 @@ try {
   if (owed > 0n) console.log(c.dim(`  ${formatSol(owed)} SOL sind Holdern schon zugeteilt (angespart) und bleiben reserviert.`));
 } catch (err) {
   bad(`Auszahl-Wallet: ${err.message}`);
+}
+
+if (cfg.claimCreatorFees) {
+  try {
+    const creator = cfg.creatorKeypair?.publicKey ?? cfg.rewardWallet;
+    const plan = await planCreatorFeeClaim(connection, { mint: cfg.mint, creator, rewardWallet: cfg.rewardWallet });
+    if (!plan.skip) {
+      const ready = plan.bondingCurve + plan.pumpSwap;
+      ok(`Creator-Fees: werden jede Runde automatisch abgeholt (Creator ${creator.toBase58()}) · gerade abholbar ${formatSol(ready)} SOL`);
+    } else if (cfg.creatorKeypair) bad(`Creator-Fees: ${plan.skip}`);
+    else if (plan.curve?.isHolderReward) warn(`Creator-Fees: ${plan.skip}`);
+    else console.log(c.dim('  Creator-Fees: nicht automatisch (kein Creator-Schlüssel). Selbst abholen und an die Auszahl-Wallet senden.'));
+  } catch (err) {
+    bad(`Creator-Fees: ${String(err.message).split('\n')[0]}`);
+  }
 }
 
 const lock = path.join(cfg.dataDir, 'bot.lock');

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Connection, Keypair, PublicKey } from '@solana/web3.js';
 import { GENESIS, keypairFromSecret } from '../src/config.js';
+import { bondingCurveAddress, decodeBondingCurve } from '../src/creator-fees.js';
 import { loadMintInfo, takeSnapshot } from '../src/snapshot.js';
 import { loadTokenMetadata } from '../src/metadata.js';
 import { decimalToRaw } from '../src/util.js';
@@ -12,7 +13,7 @@ import { ENV_FILE, ROOT, c, createPrompter, fail, ok, readEnv, shortRpc, timesta
 const PUBLIC_RPC = { 'mainnet-beta': 'https://api.mainnet-beta.solana.com', devnet: 'https://api.devnet.solana.com' };
 const old = readEnv();
 const p = createPrompter();
-const step = (n, title) => console.log(`\n${c.bold(c.cyan(`Schritt ${n}/7 · ${title}`))}`);
+const step = (n, title) => console.log(`\n${c.bold(c.cyan(`Schritt ${n}/8 · ${title}`))}`);
 
 console.log(c.bold('\n=== Holder Rewards · Einrichtung ==='));
 console.log('Enter drückt den Vorschlag in [Klammern]. Nichts wird gesendet, nur die Datei .env geschrieben.');
@@ -86,7 +87,7 @@ try {
   console.log(`${snap.holders} Holder, ${Object.keys(snap.excluded).length} Programmkonten (Pools/Kurve) automatisch ausgeschlossen.`);
   const top = Object.entries(snap.balances).sort((x, y) => (BigInt(y[1]) > BigInt(x[1]) ? 1 : -1)).slice(0, 5);
   if (top.length) {
-    console.log('  Größte Holder (erkennst du deine Dev-Wallet? Dann gleich in Schritt 5 eintragen):');
+    console.log('  Größte Holder (weitere Team-Wallets gleich in Schritt 6 eintragen; die Creator-Wallet erkennt der Bot in Schritt 5):');
     for (const [o, amt] of top) {
       const pct = ((Number(BigInt(amt)) / Number(mintInfo.supply)) * 100).toFixed(2);
       console.log(`    ${o}  ${pct} %`);
@@ -128,8 +129,67 @@ const balance = await connection.getBalance(reward.publicKey).catch(() => 0);
 console.log(`  Adresse: ${c.bold(rewardAddr)}  · Guthaben: ${balance / 1e9} SOL`);
 if (snap?.balances[rewardAddr]) warn('Diese Wallet hält selbst Tokens. Sie wird automatisch ausgeschlossen.');
 
-// ---------- 5. Ausschlüsse ----------
-step(5, 'Wallets, die nichts bekommen sollen');
+// ---------- 5. Creator-Fees ----------
+step(5, 'Creator-Fees von pump.fun automatisch abholen');
+const creatorRel = isMain ? './wallet/creator-wallet.json' : './devnet/creator-wallet.json';
+const creatorFile = path.join(ROOT, creatorRel);
+let curve = null;
+try {
+  const info = await connection.getAccountInfo(bondingCurveAddress(mint));
+  if (info) curve = decodeBondingCurve(info.data);
+} catch {
+  curve = null;
+}
+let creatorKp = null; // gesetzt = der Bot holt mit dieser Wallet ab
+let newCreator = false;
+let creatorMode = 'manual'; // manual | key | reward
+if (!curve) {
+  console.log('  Kein pump.fun-Token: Fees schickst du dann selbst an die Auszahl-Wallet.');
+} else if (curve.isHolderReward) {
+  warn('Dein Token ist ein pump.fun-„Holder Rewards“-Coin: pump.fun verteilt die Creator-Fees selbst an die Holder.');
+  warn('Bei diesem Bot kommt dann nichts von pump.fun an. Nur sinnvoll, wenn du den Topf anders füllst.');
+} else if (curve.creator.equals(reward.publicKey)) {
+  ok('Die Auszahl-Wallet ist selbst der Creator: Der Bot holt die Fees automatisch ab, kein weiterer Schlüssel nötig.');
+  creatorMode = 'reward';
+} else {
+  console.log(`  Creator laut pump.fun: ${c.bold(curve.creator.toBase58())}`);
+  console.log('  Mit dem privaten Schlüssel dieser Wallet holt der Bot die Fees jede Runde ab und legt sie in den Topf.');
+  console.log(c.yellow('  Der Schlüssel liegt dann auch beim Hoster. Am besten eine Wallet, die nur für diesen Token da ist.'));
+  console.log(c.yellow('  pump.fun sammelt pro Creator-Wallet: Fees anderer Coins dieser Wallet würden mit abgeholt.'));
+  let existing = null;
+  try {
+    if (fs.existsSync(creatorFile)) existing = keypairFromSecret(fs.readFileSync(creatorFile, 'utf8'));
+  } catch {
+    existing = null;
+  }
+  if (existing?.publicKey.equals(curve.creator) && (await p.yes('Gespeicherten Creator-Schlüssel weiter benutzen?', true))) {
+    creatorKp = existing;
+  } else {
+    console.log('  1 = privaten Schlüssel der Creator-Wallet eingeben (Phantom: Einstellungen → Konto → Privaten Schlüssel anzeigen)');
+    console.log('  2 = nicht automatisch, ich hole selbst ab');
+    const choice = await p.askValid('Auswahl', '1', (a) => {
+      if (!['1', '2'].includes(a)) throw new Error('Bitte 1 oder 2 eingeben.');
+      return a;
+    });
+    if (choice === '1') {
+      creatorKp = await p.askValid('Privater Schlüssel der Creator-Wallet (Base58)', '', (a) => {
+        const kp = keypairFromSecret(a);
+        if (!kp.publicKey.equals(curve.creator)) {
+          throw new Error(`Dieser Schlüssel gehört zu ${kp.publicKey.toBase58()}, der Creator ist aber ${curve.creator.toBase58()}.`);
+        }
+        return kp;
+      });
+      newCreator = true;
+    }
+  }
+  if (creatorKp) {
+    ok('Passt: Der Bot holt die Creator-Fees jede Runde ab. Die Creator-Wallet bekommt selbst keine Belohnung.');
+    creatorMode = 'key';
+  }
+}
+
+// ---------- 6. Ausschlüsse ----------
+step(6, 'Wallets, die nichts bekommen sollen');
 console.log('  Deine Dev-Wallet, Team-Wallets, Börsen. Mehrere mit Komma trennen. Pools und Bonding Curve erkennt der Bot selbst.');
 const prevExclude = old.TOKEN_MINT === mint.toBase58() ? old.EXCLUDE_WALLETS ?? '' : '';
 const exclude = await p.askValid('Adressen', prevExclude, (a) => {
@@ -144,8 +204,8 @@ const exclude = await p.askValid('Adressen', prevExclude, (a) => {
   return list.join(',');
 });
 
-// ---------- 6. Regeln ----------
-step(6, 'Regeln');
+// ---------- 7. Regeln ----------
+step(7, 'Regeln');
 const num = (min, max) => (a) => {
   const n = Number(a.replace(',', '.'));
   if (!Number.isFinite(n) || n < min || n > max) throw new Error(`Bitte eine Zahl zwischen ${min} und ${max}.`);
@@ -161,8 +221,8 @@ const minBalance = await p.askValid(`Mindestbestand in ${tokenSymbol}-Tokens (0 
 const reserve = await p.askValid('Reserve in SOL für Netzwerkgebühren', prev.RESERVE_SOL ?? (isMain ? '0.02' : '0.01'), num(0, 1000));
 const minPayout = await p.askValid('Kleinste Auszahlung in SOL (darunter wird angespart)', prev.MIN_PAYOUT_SOL ?? '0.0001', num(0, 1000));
 
-// ---------- 7. Webseite ----------
-step(7, 'Webseite (alles optional, "-" = leer lassen)');
+// ---------- 8. Webseite ----------
+step(8, 'Webseite (alles optional, "-" = leer lassen)');
 const urlCheck = (a) => {
   if (a === '-' || a === '') return '';
   let u;
@@ -191,7 +251,12 @@ console.log(`\n${c.bold('Zusammenfassung')}`);
 console.log(`  Netz            ${isMain ? c.yellow('MAINNET (echtes Geld)') : 'Devnet (Spielgeld)'}`);
 console.log(`  Token           ${tokenName} ($${tokenSymbol})  ${mint.toBase58()}`);
 console.log(`  Auszahl-Wallet  ${rewardAddr}`);
-console.log(`  Ausgeschlossen  ${exclude || '–'} (+ Pools/Kurve automatisch)`);
+console.log(
+  `  Creator-Fees    ${
+    { key: `automatisch über ${creatorKp?.publicKey.toBase58()}`, reward: 'automatisch (Auszahl-Wallet ist der Creator)', manual: 'selbst abholen' }[creatorMode]
+  }`,
+);
+console.log(`  Ausgeschlossen  ${exclude || '–'} (+ Pools/Kurve${creatorKp ? '/Creator-Wallet' : ''} automatisch)`);
 console.log(`  Regeln          alle ${roundMinutes} Min · ${percent} % des Topfs · ${snapshots} Snapshots · Mindestbestand ${minBalance}`);
 console.log(`  Start-Modus     ${isMain ? 'TESTMODUS (rechnet, sendet nichts). Live schaltest du danach im Menü.' : 'Live auf dem Devnet'}`);
 if (!(await p.yes('Speichern?', true))) {
@@ -209,6 +274,12 @@ if (newWallet) {
   }
   fs.writeFileSync(walletFile, JSON.stringify(Array.from(reward.secretKey)));
   ok(`Neue Auszahl-Wallet gespeichert in ${walletRel}`);
+}
+if (newCreator) {
+  fs.mkdirSync(path.dirname(creatorFile), { recursive: true });
+  if (fs.existsSync(creatorFile)) fs.renameSync(creatorFile, `${creatorFile}.backup-${timestamp()}`);
+  fs.writeFileSync(creatorFile, JSON.stringify(Array.from(creatorKp.secretKey)));
+  ok(`Creator-Schlüssel gespeichert in ${creatorRel}`);
 }
 if (fs.existsSync(ENV_FILE)) {
   const bak = `${ENV_FILE}.backup-${timestamp()}`;
@@ -231,6 +302,8 @@ TOKEN_SYMBOL=${tokenSymbol}
 TOKEN_IMAGE_URL=${meta?.image || (prev.TOKEN_MINT === mint.toBase58() ? prev.TOKEN_IMAGE_URL ?? '' : '')}
 
 REWARD_WALLET_KEYPAIR=${walletRel}
+# Creator-Wallet: der Bot holt damit jede Runde die pump.fun-Creator-Fees ab (leer = selbst abholen)
+CREATOR_WALLET_KEYPAIR=${creatorKp ? creatorRel : ''}
 EXCLUDE_WALLETS=${exclude}
 EXCLUDE_OFF_CURVE=true
 
@@ -262,8 +335,9 @@ console.log(`\n${c.bold('So geht es weiter:')}`);
 let n = 1;
 if (isMain) {
   console.log(`  ${n++}. ${c.bold('Sichere die Datei ' + walletRel)} (z. B. auf einen USB-Stick). Wer sie hat, hat das Geld.`);
-  console.log(`  ${n++}. Schicke SOL an die Auszahl-Wallet (das ist der Belohnungstopf):\n       ${c.bold(rewardAddr)}`);
-  console.log(`     Creator-Gebühren von pump.fun: dort abholen und an diese Adresse senden.`);
+  console.log(`  ${n++}. Schicke etwas SOL an die Auszahl-Wallet (Reserve für Gebühren, z. B. 0,05):\n       ${c.bold(rewardAddr)}`);
+  if (creatorMode === 'manual') console.log('     Creator-Gebühren von pump.fun: dort abholen und an diese Adresse senden.');
+  else console.log('     Die Creator-Fees holt der Bot jede Runde selbst von pump.fun ab.');
 }
 console.log(`  ${n++}. Menü 2 „Alles prüfen“`);
 console.log(`  ${n++}. Menü 3 „Testlauf“: zeigt, wer wie viel bekäme`);
