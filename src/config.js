@@ -135,7 +135,7 @@ export function loadConfig({ needKeypair = true, allowPrelaunch = false } = {}) 
     },
     rewardKeypair,
     rewardWallet,
-    roundMinutes: num('ROUND_MINUTES', 60, { min: 1, max: 60 * 24 * 7 }),
+    roundMinutes: num('ROUND_MINUTES', 30,{ min: 1, max: 60 * 24 * 7 }),
     snapshotsPerRound: num('SNAPSHOTS_PER_ROUND', 4, { min: 1, max: 48 }),
     weightMode,
     distributePercent: num('DISTRIBUTE_PERCENT', 100, { min: 0, max: 100 }),
